@@ -1,8 +1,12 @@
-# NexusOps 🚀: Autonomous Event-Driven Marketplace Operations Engine
+# NexusOps: Event-Driven Marketplace Operations Prototype
 
-**NexusOps** is a production-grade **Autonomous Operations Engine** designed to manage an e-commerce platform's core transactional lifecycle (Orders, Invoices, Inventory, and Churn Prevention).
+**NexusOps** is a working prototype of an event-driven operations backend for an e-commerce platform (orders, inventory, churn risk). It shows one design idea end to end: keep money-moving logic **deterministic** and let AI agents only **propose** remedies that a human operator approves.
 
-Rather than relying on brittle, slow LLM wrappers, the system segregates operations into **Deterministic Transaction Execution** (Java Spring Boot) and **Multi-Agent Predictive & Generative Planning** (Python FastAPI + LangGraph), decoupled asynchronously via an event-driven stream (**Apache Kafka**).
+- **Ledger core (Java Spring Boot):** transactional orders, inventory and accounts. No AI in this path.
+- **Intelligence engine (Python FastAPI):** consumes events from **Apache Kafka**, enriches them with churn-risk analytics, and runs a 3-agent remediation pipeline (Customer, Operations, Finance).
+- **Human in the loop:** agent plans are queued as incidents and nothing executes until an operator approves.
+
+> **Status:** prototype for learning and demonstration. It uses an in-memory H2 database and an embedded Kafka broker, so data resets on restart. See [Limitations](#limitations).
 
 ---
 
@@ -20,7 +24,7 @@ Rather than relying on brittle, slow LLM wrappers, the system segregates operati
   │                         │◄────────────────────────────┤                         │
   │  - H2 In-Memory DB      │        (REST Query)         │  - Background Consumer  │
   │  - Transaction Safety   │                             │  - Churn Risk Analytics │
-  │  - Atomic Schema        │                             │  - LangGraph Orches.    │
+  │  - Atomic Schema        │                             │  - 3-Agent Pipeline     │
   └─────────────────────────┘                             └─────────────────────────┘
 ```
 
@@ -31,7 +35,7 @@ The system uses a **Zero-Install, Isolated Architecture** tailored specifically 
 
 ---
 
-## 🛠️ The 3-Agent LangGraph Remediation Machine
+## 🛠️ The 3-Agent Remediation Pipeline
 
 When a supply delay occurs, the system triggers three specialized agents to collaborate on a plan:
 1.  **`CustomerAgent`**: Identifies affected high-risk VIP accounts (Churn Risk > 70%) and recommends compensatory credit loyalty vouchers (e.g., $50).
@@ -90,5 +94,25 @@ Nexus Ops/
 └── intelligence-engine/         # Python FastAPI Service
     ├── main.py                  # API endpoints and background consumer
     ├── analytics.py             # Layer 2: Blast-radius enrichment calculator
-    └── orchestrator.py          # Layer 3: 3-Agent LangGraph planning machine
+    └── orchestrator.py          # Layer 3: 3-agent planning pipeline (rule-based)
 ```
+
+
+---
+
+## Limitations
+
+- **Prototype storage and messaging.** H2 in memory plus an embedded Kafka broker (KRaft sandbox). Nothing persists across restarts. A real deployment would use PostgreSQL and a managed Kafka cluster.
+- **Agents are plain Python rules, not LangGraph or an LLM yet.** `orchestrator.py` applies fixed business rules (for example a $50 voucher, a 20% supplier markup). `langgraph` and `google-generativeai` are listed in `requirements.txt` for the planned migration but are not used by the current code.
+- **`docker-compose.yml` is ahead of the app.** It defines PostgreSQL and Kafka services, but the ledger currently runs on H2 and an embedded broker.
+- **No authentication** on the ledger or operator APIs.
+- **Basic test coverage.** Verified through the API commands above, with no automated test suite yet.
+
+## Roadmap
+
+- [ ] Point the ledger at the PostgreSQL and Kafka services already defined in `docker-compose.yml`
+- [ ] Rebuild the 3-agent flow as a LangGraph `StateGraph`
+- [ ] LLM-backed agents with schema-validated output and a fallback to the current rules
+- [ ] Idempotent event consumers and a dead-letter topic
+- [ ] Authentication and role-based access for the operator approval endpoint
+- [ ] Unit and integration tests (Spring Boot test slices, pytest)
