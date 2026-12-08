@@ -1,5 +1,7 @@
 # NexusOps: Event-Driven Marketplace Operations Prototype
 
+[![CI](https://github.com/VigneshwaranKbgv/nexus-ops/actions/workflows/ci.yml/badge.svg)](https://github.com/VigneshwaranKbgv/nexus-ops/actions/workflows/ci.yml)
+
 **NexusOps** is a working prototype of an event-driven operations backend for an e-commerce platform (orders, inventory, churn risk). It shows one design idea end to end: keep money-moving logic **deterministic** and let AI agents only **propose** remedies that a human operator approves.
 
 - **Ledger core (Java Spring Boot):** transactional orders, inventory and accounts. No AI in this path.
@@ -106,7 +108,7 @@ Nexus Ops/
 - **Agents are plain Python rules, not LangGraph or an LLM yet.** `orchestrator.py` applies fixed business rules (for example a $50 voucher, a 20% supplier markup). `langgraph` and `google-generativeai` are listed in `requirements.txt` for the planned migration but are not used by the current code.
 - **`docker-compose.yml` is ahead of the app.** It defines PostgreSQL and Kafka services, but the ledger currently runs on H2 and an embedded broker.
 - **No authentication** on the ledger or operator APIs.
-- **Basic test coverage.** Verified through the API commands above, with no automated test suite yet.
+- **Small test suite.** Unit tests cover the order-placement rules in the ledger and the blast-radius and remediation logic in the intelligence engine. There are no integration tests against a live Kafka broker yet. See [Running the tests](#running-the-tests).
 
 ## Roadmap
 
@@ -115,4 +117,19 @@ Nexus Ops/
 - [ ] LLM-backed agents with schema-validated output and a fallback to the current rules
 - [ ] Idempotent event consumers and a dead-letter topic
 - [ ] Authentication and role-based access for the operator approval endpoint
-- [ ] Unit and integration tests (Spring Boot test slices, pytest)
+- [ ] Integration tests against a real Kafka broker (Testcontainers)
+
+## Running the tests
+
+```bash
+# Intelligence engine (Python)
+cd intelligence-engine
+pip install requests pytest
+pytest -q
+
+# Ledger core (Java 11 + Maven)
+cd ledger-core
+mvn test
+```
+
+Both suites also run in GitHub Actions on every push and pull request.
